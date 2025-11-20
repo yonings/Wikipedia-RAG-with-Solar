@@ -5,7 +5,7 @@ Project Structure
 ```
 nlp_team_12/
 ├── data/
-│   ├── raw/
+│   └── raw/
 │       ├── ewha.pdf             # # Primary source document (Ewha domain).
 │       ├── keywords.txt         # Keywords for 5 additional domains (Law, Psychology, etc.).
 │       └── testset.csv          # Evaluation questions for the RAG pipeline.
