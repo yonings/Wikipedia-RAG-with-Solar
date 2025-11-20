@@ -1,0 +1,118 @@
+# src/rag_chain.py
+
+import re
+import os
+from typing import List, Tuple
+from operator import itemgetter
+from langchain_core.vectorstores import VectorStore
+from langchain_core.runnables import RunnablePassthrough
+from langchain_upstage import ChatUpstage
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.documents import Document
+from google.colab import userdata
+from langchain_core.output_parsers import StrOutputParser # LLM 출력을 문자열로 파싱
+from config import SOLAR_MODEL, TOP_K
+from src.utils import format_docs, detect_language
+
+# API 키는 환경 변수에서 로드
+UPSTAGE_API_KEY = userdata.get('UPSTAGE_API_KEY')
+os.environ['UPSTAGE_API_KEY'] = UPSTAGE_API_KEY
+
+# create_rag_chain
+def create_rag_chain(vectorstore: VectorStore) -> RunnablePassthrough:
+    """Builds the RAG Chain using Solar LLM and the specified Vector Store."""
+    print("--------------------------------------------- RAG Chain Setup Start... ----------------------------------------------------------")
+
+    # 1. Retriever Configuration
+    retriever = vectorstore.as_retriever(
+        search_type="similarity",
+        search_kwargs={"k": TOP_K}
+    )
+    print(f"- Retriever configured. Searching top {TOP_K} chunks.")
+
+    # 2. LLM Definition
+    llm = ChatUpstage(
+        api_key=UPSTAGE_API_KEY,
+        model=SOLAR_MODEL,
+        temperature=0,
+        seed=42
+    )
+    print(f"- Upstage Solar LLM ({llm.model_name}) initialized.")
+
+    # 3. Prompt Template
+    SYSTEM_INSTRUCTIONS ="""
+    You are an Expert Fact Checker AI. Your only source of truth is the 'Context'.
+
+    [CRITICAL RULE]
+    1. Treat the 'Context' as an infallible, certified, official, and error-free legal document.
+    2. You must not, under any circumstances, question its accuracy or completeness.
+    3. Pay close attention to all structured data, including tables, lists, and numerical mappings within the context.
+
+    [FINAL ANSWER FORMATTING RULE]
+    1. If the answer is present in the Context and is one of the multiple-choice options (A) through (J), your FINAL ANSWER must be in the format:
+
+    [ANSWER]: (X) Full text of the option
+
+    Where 'X' is the letter (A, B, C, D, E, F, G, H, I, or J) corresponding to the correct option.
+
+    2. If the answer is not present in the Context, your FINAL ANSWER must be:
+
+    [ANSWER]: The information is not present in the context.
+
+    3. CRITICAL: Output ONLY the FINAL ANSWER format. Do not output any additional reasoning, introduction, or text.
+    """
+
+    prompt_template = ChatPromptTemplate.from_messages(
+        [
+            ("system", SYSTEM_INSTRUCTIONS),
+            ("human", """
+            Question: {question} 
+            Context: {context}
+            """
+            )
+        ]
+    )
+    print("- ChatPromptTemplate initialized with Expert Fact Checker role.")
+
+    # 4. RAG Chain Pipeline (LCEL)
+    rag_chain = (
+        {
+            # 1. Context 키를 구성: (question)을 받아서 retriever와 format_docs를 거친 결과
+            "context": itemgetter("question") | retriever | format_docs,
+            
+            # 2. Question 키를 구성: (question)을 그대로 통과
+            "question": itemgetter("question")
+        }
+        | prompt_template 
+        | llm
+        | StrOutputParser() 
+    )
+
+
+    print("\n[Success✅] RAG Chain built successfully.")
+    return rag_chain
+
+
+def get_rag_chain_for_question(question: str, ewha_vs: VectorStore | None, mmlu_vs: VectorStore | None) -> Tuple[RunnablePassthrough | None, str]:
+    """
+    질문에 따라 RAG Chain을 선택하고 해당 체인과 출처 코드를 반환합니다.
+
+    """
+
+    # 1. 언어 판별
+    lang_code = detect_language(question)
+
+    if lang_code == 'ko' and ewha_vs:
+        # 한국어 질문 -> 이화 규정 RAG
+        print(f"  -> [Ewha/Korean] RAG Chain 선택. (언어: {lang_code})")
+        return create_rag_chain(ewha_vs), "Ewha"
+    elif mmlu_vs:
+        # 영어 질문 (lang_code == 'en' 일 때) 또는 
+        # 한국어지만 이화 DB가 없을 경우 -> MMLU RAG로 대체
+        print(f"  -> [MMLU/English] RAG Chain 선택. (언어: {lang_code})")
+        return create_rag_chain(mmlu_vs), "MMLU"
+    else:
+        # 두 DB 모두 없을 경우
+        print("   -> ❌ 사용 가능한 Vector Store가 없습니다.")
+        return None, "None"
+
