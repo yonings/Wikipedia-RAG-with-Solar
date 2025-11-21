@@ -20,6 +20,6 @@ EMBEDDING_MODEL = "solar-embedding-1-large"
 SOLAR_MODEL = "solar-pro2"
 
 # RAG Hyperparameters
-CHUNK_SIZE = 500
-CHUNK_OVERLAP = 0
-TOP_K = 5                  # Number of top relevant chunks to retrieve (Retrieval K)
+CHUNK_SIZE = 1500
+CHUNK_OVERLAP = 200
+TOP_K = 3                  # Number of top relevant chunks to retrieve (Retrieval K)
