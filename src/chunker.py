@@ -81,10 +81,13 @@ def chunk_regulations_documents(documents: List[Document]) -> List[Document]:
     splits = regulations_splitter.split_documents(documents)
 
     # 4. Layzer 복잡 메타데이터 필터링
-    filtered_splits = filter_complex_metadata(splits)
+    # filtered_splits = filter_complex_metadata(splits)
 
-    print(f"\n[Success✅] Regulations documents split into {len(filtered_splits)} chunks.")
-    return filtered_splits
+    # print(f"\n[Success✅] Regulations documents split into {len(filtered_splits)} chunks.")
+    # return filtered_splits
+
+    print(f"\n[Success✅] Regulations documents split into {len(splits)} chunks.")
+    return splits
 
 
 # chunk_wiki_documents
