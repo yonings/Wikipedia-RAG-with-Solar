@@ -3,6 +3,7 @@
 import os
 import re
 import pandas as pd
+import pdfplumber
 from typing import List
 import wikipediaapi
 from google.colab import userdata
@@ -119,6 +120,129 @@ def load_regulations_documents(pdf_path: str = EWHA_PDF_PATH) -> List[Document]:
     except Exception as e:
         print(f"[Error🚨] Error during PDF loading with Layzer: {e}")
         return []
+
+
+import fitz  # PyMuPDF
+from typing import List, Dict
+# LangChain Document 객체를 임포트합니다.
+from langchain_core.documents import Document 
+
+# ------------------------------------------------
+# 1. Fitz를 사용하여 LangChain Document 객체 로드 함수
+# ------------------------------------------------
+def load_regulations_documents_with_fitz(pdf_path: str) -> List[Document]:
+    """
+    Fitz(PyMuPDF)를 사용하여 PDF 파일의 내용을 'blocks' 형식으로 추출하고,
+    이를 문자열로 변환하여 LangChain Document 객체 리스트로 반환합니다.
+    """
+    print(f"--- Document Loading Start (using Fitz 'blocks' format)... ---")
+
+    documents: List[Document] = []
+
+    try:
+        doc = fitz.open(pdf_path)
+        total_pages = len(doc)
+
+        for i in range(total_pages):
+            page = doc.load_page(i)
+
+            # **[핵심 수정] get_text("blocks")를 사용하여 구조화된 데이터 추출**
+            # 형식: [x0, y0, x1, y1, 'content', block_no, block_type]
+            blocks_data = page.get_text("blocks")
+
+            # 추출된 블록 데이터를 하나의 문자열로 결합 (Flattening)
+            page_content_parts = []
+            for block in blocks_data:
+                # 텍스트 블록(block_type=0)의 내용만 추출하여 추가
+                # block[4]가 텍스트 내용입니다.
+                if block[6] == 0:
+                    # 텍스트를 정리하여 추가 (줄바꿈 문자로 구분)
+                    page_content_parts.append(block[4].strip())
+
+            # 페이지의 모든 텍스트 블록을 두 줄바꿈("\n\n")으로 연결
+            page_content = "\n\n".join(page_content_parts)
+
+            # 메타데이터 구성
+            metadata = {
+                "source": pdf_path,
+                "page": i + 1,  # 1부터 시작하는 페이지 번호
+                "domain_type": "Ewha"
+            }
+
+            # LangChain Document 객체 생성
+            langchain_document = Document(
+                page_content=page_content,
+                metadata=metadata
+            )
+            documents.append(langchain_document)
+
+        print(f"[Success✅] Total {len(documents)} pages loaded using 'blocks' format.")
+        return documents
+
+    except FileNotFoundError:
+        print(f"[Failure❌] PDF File not found at: {pdf_path}")
+        return []
+    except Exception as e:
+        print(f"[Error🚨] Error during PDF loading with Fitz: {e}")
+        return []
+    finally:
+        if 'doc' in locals() and doc:
+            doc.close()
+
+def load_regulations_documents_with_pdfplumber(pdf_path: str) -> List[Document]:
+    """
+    pdfplumber를 사용하여 PDF 파일의 텍스트를 추출하고 LangChain Document 객체 리스트로 반환합니다.
+
+    Args:
+        pdf_path: 로드할 PDF 파일의 경로입니다.
+
+    Returns:
+        LangChain Document 객체의 리스트.
+    """
+    print(f"--- Document Loading Start (using pdfplumber)... ---")
+
+    documents: List[Document] = []
+
+    try:
+        # **[핵심 수정] pdfplumber.open()을 사용하여 파일 열기**
+        with pdfplumber.open(pdf_path) as pdf:
+            total_pages = len(pdf.pages)
+
+            for i, page in enumerate(pdf.pages):
+
+                # pdfplumber는 기본적으로 텍스트 흐름을 보존하여 텍스트를 추출합니다.
+                page_content = page.extract_text()
+
+                # 텍스트가 추출되지 않았거나 공백인 경우 건너뜁니다.
+                if not page_content or not page_content.strip():
+                    continue
+
+                # 메타데이터 구성
+                metadata = {
+                    "source": pdf_path,
+                    "page": i + 1,  # 1부터 시작하는 페이지 번호
+                    "domain_type": "Ewha"
+                }
+
+                # LangChain Document 객체 생성
+                langchain_document = Document(
+                    page_content=page_content.strip(), # 추출된 텍스트 정리 후 저장
+                    metadata=metadata
+                )
+                documents.append(langchain_document)
+
+        print(f"[Success✅] Total {len(documents)} pages loaded using pdfplumber.")
+        return documents
+
+    except FileNotFoundError:
+        print(f"[Failure❌] PDF File not found at: {pdf_path}")
+        return []
+    except Exception as e:
+        # pdfplumber는 파일 열기 단계에서 에러가 발생하면 여기서 처리됩니다.
+        print(f"[Error🚨] Error during PDF loading with pdfplumber: {e}")
+        return []
+
+
 
 ########## load_test_data ##########
 def load_test_data(data_path: str) -> tuple[List[str], List[str]]:
