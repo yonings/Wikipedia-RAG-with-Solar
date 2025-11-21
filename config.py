@@ -3,7 +3,7 @@
 import os
 
 # Project Root Directory
-BASE_DIR = "/content/drive/MyDrive/3학년 2학기 /자연어 처리_개인/김서현/nlp_team_12"
+BASE_DIR = "/content/drive/MyDrive/3학년 2학기 /자연어 처리_개인/nlp_team_12"
 
 # Paths to Chroma DB
 EWHA_CHROMA_PATH = os.path.join(BASE_DIR, "embeddings", "ewha_vs")
