@@ -1,2 +1,23 @@
-for_git_commit.ipynb
+# .gitignire
+
+embeddings/
+
 __pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pdb
+*.egg
+*.egg-info/
+*.log
+
+for_git_commit.ipynb
+
+logs/
+checkpoints/
+outputs/
+
+.venv/
+venv/
+ENV/
+env/
