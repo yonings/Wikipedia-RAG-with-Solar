@@ -315,7 +315,8 @@ def create_rag_chain(vectorstore: VectorStore, k_value: int, domain: str) -> Run
 # -----------------------------------------------------------------------
 # 🚦 Router (MMLU는 Option-Aware 체인으로 분기)
 # -----------------------------------------------------------------------
-def get_rag_chain_for_question(question_input: Dict | str, ewha_vs: VectorStore | None, mmlu_vs_multi: MMLU_VS_MULTI | None) -> Tuple[RunnablePassthrough | None, str]:
+# 🚨 [수정] mmlu_vs_multi 인자 이름을 mmlu_vs로 변경하여 호출부와 통일
+def get_rag_chain_for_question(question_input: Dict | str, ewha_vs: VectorStore | None, mmlu_vs: MMLU_VS_MULTI | None) -> Tuple[RunnablePassthrough | None, str]:
     """
     질문에 따라 RAG Chain을 선택합니다. (MMLU는 Option-Aware 체인 사용)
     """
@@ -338,13 +339,13 @@ def get_rag_chain_for_question(question_input: Dict | str, ewha_vs: VectorStore 
         print(f"  -> [Ewha/Korean] RAG Chain 선택. (언어: {lang_code})")
         return create_rag_chain(ewha_vs, k_value=EWHA_TOP_K, domain="Ewha"), "Ewha" 
         
-    elif mmlu_vs_multi and isinstance(mmlu_vs_multi, dict):
-        # 🚨 [수정 4] MMLU 질문 -> Option-Aware 전용 체인 호출
-        # MMLU 체인은 Multi-size DB (Dict)를 사용합니다.
+    elif mmlu_vs and isinstance(mmlu_vs, dict):
+        # 🚨 [수정] 인자 이름 변경 (mmlu_vs)
         print(f"  -> [MMLU/Option-Aware] RAG Chain 선택. (언어: {lang_code})")
-        # create_mmlu_rag_chain_with_options는 Dict 입력을 처리할 수 있도록 설계됨
         return create_mmlu_rag_chain_with_options(
-            mmlu_vs_multi=mmlu_vs_multi, k_value=MMLU_TOP_K, domain="MMLU"
+            mmlu_vs_multi=mmlu_vs, # 내부 함수에는 그대로 전달
+            k_value=MMLU_TOP_K, 
+            domain="MMLU"
         ), "MMLU" 
         
     else:
