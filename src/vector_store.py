@@ -25,10 +25,13 @@ def create_vector_store(chunks: List[Document], path: str, embedding_model: str)
     print("------------------------------------------------- Embedding and Vector Store Setup Start ------------------------------------------")
     start_time = time.time()
 
-    # 1. 경로 설정 및 이름 추출
-    drive_path = path  # 최종 저장될 Google Drive 경로
-    local_path = "/content/temp_chroma_db" # 🚀 임시 로컬 SSD 경로
-    domain_name = os.path.basename(drive_path).replace('_vs', '').upper()
+    # 1. 경로 설정
+    drive_path = path
+    domain_name = os.path.basename(drive_path).replace('_vs', '').upper() # 예: MMLU_800
+    
+    # 🚨 [수정] 임시 폴더 이름이 겹치지 않도록 도메인 이름을 붙입니다.
+    # 예: /content/temp_chroma_db_MMLU_800
+    local_path = f"/content/temp_chroma_db_{domain_name}"
     
     # 2. 복잡한 메타데이터 필터링 (PDF에서 로드된 복잡한 Layzer 메타데이터 오류 방지)
     chunks = filter_complex_metadata(chunks)
@@ -51,7 +54,7 @@ def create_vector_store(chunks: List[Document], path: str, embedding_model: str)
             embedding=upstage_embeddings,
             persist_directory=local_path, # 임시 로컬 경로에 구축
         )
-        vectorstore.persist()
+        # vectorstore.persist() : 새 chroma에서는 persist_directory를 주면 그 경로에 알아서 저장하므로 .persist() 안불러도됨
         print(f"  -> Total Chunks Indexed: {len(chunks)}")
         print(f"  -> Elapsed Time (Local Build): {time.time() - start_time:.2f} seconds")
 
