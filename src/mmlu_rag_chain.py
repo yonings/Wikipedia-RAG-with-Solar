@@ -40,6 +40,43 @@ MMLU_VS_MULTI = Dict[str, VectorStore]
 UPSTAGE_API_KEY = userdata.get("UPSTAGE_API_KEY")
 os.environ["UPSTAGE_API_KEY"] = UPSTAGE_API_KEY
 
+def parse_options_from_raw_question(raw: str) -> List[str]:
+    """
+    문제 전체 문자열에서 (A) ~ (J) 형태의 보기들을 추출해서
+    ['(A) ...', '(B) ...', ...] 형태의 리스트로 반환한다.
+    여러 줄에 걸친 보기 텍스트도 이어붙여 처리한다.
+    """
+    lines = raw.splitlines()
+    options: List[str] = []
+
+    current_label = None
+    current_text_parts: List[str] = []
+
+    # 라인 단위로 돌면서 "(A) ...", "(B) ..." 패턴 찾기
+    for line in lines:
+        m = re.match(r'^\s*\(?([A-J])\)\s*(.*)', line)
+        if m:
+            # 이전 옵션이 있으면 저장
+            if current_label is not None:
+                options.append(f"({current_label}) " + " ".join(current_text_parts).strip())
+
+            # 새 옵션 시작
+            current_label = m.group(1)
+            first_text = m.group(2).strip()
+            current_text_parts = [first_text] if first_text else []
+        else:
+            # 옵션이 시작된 이후의 추가 줄들은 전부 해당 보기 텍스트로 이어붙임
+            if current_label is not None:
+                stripped = line.strip()
+                if stripped:
+                    current_text_parts.append(stripped)
+
+    # 마지막 옵션 처리
+    if current_label is not None:
+        options.append(f"({current_label}) " + " ".join(current_text_parts).strip())
+
+    return options
+
 
 # -----------------------------------------------------------------------
 # 🧠 System Instruction (MMLU 전용)
@@ -288,35 +325,40 @@ def build_mmlu_rag_chain(mmlu_vs_multi: MMLU_VS_MULTI):
             (
                 "human",
                 """
-Question Stem:
-{question_stem}
+                    Question Stem:
+                    {question_stem}
 
-[CONTEXT BLOCKS]
-{context}
-""",
+                    [CONTEXT BLOCKS]
+                    {context}
+                """,
             ),
         ]
     )
 
     # 3. 입력을 받아 Evidence Retrieval + Context 포맷을 수행하는 람다
     def _build_context(inputs: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        inputs:
-            - "question_stem": str
-            - "options": List[str]
-        """
         if not isinstance(inputs, dict):
             raise ValueError("RAG 체인 입력은 dict 형태여야 합니다. {'question_stem': ..., 'options': [...]}")
 
+        # 1) stem 추출 (지금도 이렇게 되어 있음)
         stem = inputs.get("question_stem") or inputs.get("question") or inputs.get("stem")
+
+        # 2) options 가져오기
         options = inputs.get("options")
 
+        # 2-1) options가 없거나 비정상이라면, stem(=question) 문자열에서 자동 파싱 시도
+        if (not isinstance(options, list) or len(options) == 0) and isinstance(stem, str):
+            parsed_opts = parse_options_from_raw_question(stem)
+            if parsed_opts:
+                options = parsed_opts
+
+        # 2-2) 여전히 없으면 진짜 에러
         if stem is None or not isinstance(options, list) or len(options) == 0:
             raise ValueError(
                 "입력 dict에 'question_stem'(str)과 'options'(List[str])가 필요합니다."
             )
 
-        # 1) 각 보기별 Evidence 검색 + Re-ranking
+        # 3) 각 보기별 Evidence 검색 + Re-ranking
         evidence_by_option = retrieve_evidence_for_all_options(
             stem=stem,
             options=options,
@@ -325,7 +367,7 @@ Question Stem:
             per_option_top_k=RERANK_FINAL_K,
         )
 
-        # 2) 프롬프트에 넣을 Context 문자열 생성
+        # 4) 프롬프트에 넣을 Context 문자열 생성
         context_str = format_option_evidence_for_prompt(
             stem=stem,
             options=options,
@@ -337,12 +379,10 @@ Question Stem:
             "context": context_str,
         }
 
+
     context_node = RunnableLambda(_build_context)
 
     # 4. 최종 체인: (Evidence 계산) -> (프롬프트) -> (LLM) -> (스트링 파싱)
     rag_chain = context_node | prompt_template | llm | StrOutputParser()
 
     return rag_chain
-
-
-

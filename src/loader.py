@@ -231,4 +231,3 @@ def load_philosophy_dataset(limit: int = 500) -> List[Document]:
     except Exception as e:
         print(f"❌ [load_philosophy_dataset] Error while loading dataset: {e}")
         return []
-
