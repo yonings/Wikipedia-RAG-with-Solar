@@ -30,7 +30,7 @@ def detect_language(keyword: str) -> str:
     return 'en'
 
 
+# 문서 포맷팅 함수
 def format_docs(docs: List[Document]) -> str:
-    """Formats retrieved documents into a single string context."""
-    # 검색된 청크들을 하나의 문맥 문자열로 결합합니다.
-    return "\n\n---\n\n".join(doc.page_content for doc in docs)
+    # 검색된 Parent Document의 내용을 하나의 문자열로 합칩니다.
+    return "\n\n".join(doc.page_content for doc in docs)

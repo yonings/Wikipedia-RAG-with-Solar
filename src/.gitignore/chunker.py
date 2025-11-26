@@ -43,49 +43,6 @@ def chunk_mmlu_multi_size(
 
     return results
 
-
-# -----------------------------------------------------------------------
-# chunk_regulations_documents (Ewha 규정용)
-# -----------------------------------------------------------------------
-def chunk_regulations_documents(documents: List[Document]) -> List[Document]:
-    """
-    Applies structure-based chunking tailored for Academic Regulations (Layzer/Structured) PDF documents.
-    Uses EWHA_CHUNK_SIZE and OVERLAP.
-    """
-    print("-------------------------------------------- Regulations Chunker: Custom Regex Chunking Start ... -----------------------------")
-
-    # 1. Regulations (Layzer) 전용 구분자 설정 (정규표현식 사용)
-    separators = [
-        r"제\d+장",       # Example: "제1장 총칙"
-        r"제\d+조",       # Example: "제1조(목적)"
-        "\n---",
-        "\n\n",
-        "\n",
-        " ",
-        ""
-    ]
-
-    # 2. 올바른 구문으로 Splitter 인스턴스 생성
-    regulations_splitter = RecursiveCharacterTextSplitter(
-        # EWHA 도메인의 CHUNK_SIZE 사용
-        chunk_size=EWHA_CHUNK_SIZE, 
-        # EWHA 도메인의 CHUNK_OVERLAP 사용
-        chunk_overlap=EWHA_CHUNK_OVERLAP,
-        separators=separators,
-        is_separator_regex=True, 
-        length_function=len
-    )
-
-    # 3. 청킹 실행
-    splits = regulations_splitter.split_documents(documents)
-
-    # 4. Layzer 복잡 메타데이터 필터링
-    filtered_splits = filter_complex_metadata(splits)
-
-    print(f"\n[Success✅] Regulations documents split into {len(filtered_splits)} chunks.")
-    return filtered_splits
-
-
 # -----------------------------------------------------------------------
 # chunk_wiki_documents (MMLU/Wikipedia용 - 일반 청킹은 이제 사용 안 함)
 # -----------------------------------------------------------------------
