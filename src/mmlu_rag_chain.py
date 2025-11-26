@@ -30,7 +30,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.documents import Document
 from google.colab import userdata
 from langchain_core.output_parsers import StrOutputParser
-
+import re
 from config import SOLAR_MODEL, MMLU_RERANK_BASE_K, RERANK_FINAL_K
 
 # MMLU Multi-size VectorStore Dict Type Alias
