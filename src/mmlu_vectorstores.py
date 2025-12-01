@@ -1,152 +1,142 @@
-# mmlu_vectorstores.py
+# src/mmlu_vectorstores.py
 """
 MMLU 전용 벡터스토어(Build & Load) 유틸리티 모듈.
 
 [역할]
-- Upstage Embeddings를 사용해 로컬(Colab) 경로에 MMLU 벡터스토어(800/2000)를 구축
+- Upstage Embeddings를 사용해 로컬(Colab) 경로에 MMLU 벡터스토어(400/1800)를 구축
 - 구축된 로컬 벡터스토어를 Google Drive에 백업
 - 추론 시에는 Drive에 저장된 벡터스토어를 로컬 캐시로 복사하여 로드
 
+[Chunk Policy]
+- 400 (Small)
+- 1800 (Large)
 """
 
 import os
 import shutil
 from typing import Dict
-
 from langchain_chroma import Chroma
 from langchain_upstage import UpstageEmbeddings
 
-from src.mmlu_processor import (
-    init_mmlu_vectorstores,
-    process_domain_and_save,
-)
-
+# Import Loaders & Processor
 from src.loader import (
+    load_keywords,
     load_wiki_documents,
     load_local_pdfs,
     load_philosophy_dataset,
-    load_keywords,
+    load_history_from_wiki
 )
+from src.mmlu_processor import process_domain_and_save
+from src.ewha_vectorstore import create_vectorstore # 재사용
 
 from config import (
-    LOCAL_PATH_800,
-    LOCAL_PATH_2000,
-    MMLU_CHROMA_PATH_800,
-    MMLU_CHROMA_PATH_2000,
-    LAW_REGULATIONS_PATH,
+    LOCAL_PATH_400,
+    LOCAL_PATH_1800,
+    MMLU_CHROMA_PATH_400,
+    MMLU_CHROMA_PATH_1800,
     MMLU_KEYWORDS_PATH,
+    LAW_REGULATIONS_PATH
 )
 
 
-# =========================================================
-# 1. BUILD MMLU VECTOR STORES (로컬 → 드라이브 백업)
-# =========================================================
 def build_mmlu_vectorstores(embeddings: UpstageEmbeddings) -> None:
     """
-    MMLU용 벡터스토어(800/2000)를 로컬에서 새로 구축한 뒤,
-    Google Drive 경로에 백업한다.
+    MMLU 벡터스토어(400, 1800)를 로컬에서 구축하고 드라이브에 백업합니다.
     """
     print("==============================================================")
-    print(" Building MMLU Vector Stores (Local Build → Drive Backup)")
+    print(" 🏗️ Building MMLU Vector Stores (400 / 1800)")
     print("==============================================================")
 
-    # 1) 로컬 벡터스토어 초기화 (기존 DB가 있으면 create_vectorstore에서 삭제 후 재생성)
-    vs_800 = create_vectorstore(LOCAL_PATH_800, embeddings)
-    vs_2000 = create_vectorstore(LOCAL_PATH_2000, embeddings)
+    # 1. 로컬 벡터스토어 생성 (기존 DB 삭제 후 재생성)
+    #    Chunk Size 400, 1800 두 가지만 생성
+    vs_400 = create_vectorstore(LOCAL_PATH_400, embeddings)
+    vs_1800 = create_vectorstore(LOCAL_PATH_1800, embeddings)
+    
+    # Processor에 넘길 딕셔너리
+    vs_dict = {'400': vs_400, '1800': vs_1800}
+    
+    # 2. 도메인별 처리 (Pipeline)
+    
+    # (1) Wiki Base
+    mmlu_keywords = load_keywords(MMLU_KEYWORDS_PATH)
+    if mmlu_keywords:
+        process_domain_and_save(
+            "Wiki_Base", vs_dict, 
+            load_wiki_documents, 
+            keywords=mmlu_keywords, 
+            domain_tag="MMLU_Base"
+        )
 
-    # 2) 전역 벡터스토어 핸들 설정 (mmlu_processor에서 사용)
-    init_mmlu_vectorstores(vs_800, vs_2000)
-
-    # 3) 도메인별 문서 적재 및 청킹 → 벡터스토어 저장
-    # 3-1) Wikipedia (키워드 파일 → 키워드 리스트)
-    wiki_keywords = load_keywords(MMLU_KEYWORDS_PATH)
-    process_domain_and_save("Wiki_Base", load_wiki_documents, wiki_keywords, "Wiki_Base")
-
-    # 3-2) 법령 PDF (로컬 폴더)
+    # (2) Regulations (Law)
     process_domain_and_save(
-        "Regulations",
+        "Regulations", vs_dict,
         load_local_pdfs,
-        LAW_REGULATIONS_PATH,
-        "Regulations",
+        folder_path=LAW_REGULATIONS_PATH,
+        domain_tag="Law_Regulations"
     )
 
-    # 3-3) 철학 HuggingFace Dataset
-    process_domain_and_save("Philosophy", load_philosophy_dataset, limit=200)
+    # (3) Philosophy (Limit 200)
+    process_domain_and_save(
+        "Philosophy", vs_dict,
+        load_philosophy_dataset,
+        limit=200
+    )
 
-    # 4) 완성된 로컬 벡터스토어를 Google Drive에 백업
+    # (4) History (Wiki)
+    hist_kw = ["World War II", "Industrial Revolution", "Cold War"]
+    process_domain_and_save(
+        "History", vs_dict,
+        load_history_from_wiki,
+        keywords=hist_kw
+    )
+
+    # 3. 구글 드라이브 백업
     print("\n💾 Backing Up Vectorstores to Google Drive...")
+    backup_targets = [
+        (LOCAL_PATH_400, MMLU_CHROMA_PATH_400),
+        (LOCAL_PATH_1800, MMLU_CHROMA_PATH_1800)
+    ]
 
-    # 800 백업
-    if os.path.exists(LOCAL_PATH_800):
-        if os.path.exists(MMLU_CHROMA_PATH_800):
-            shutil.rmtree(MMLU_CHROMA_PATH_800)
-        shutil.copytree(LOCAL_PATH_800, MMLU_CHROMA_PATH_800)
-        print(f"  ✅ Backed up 800 vectorstore to {MMLU_CHROMA_PATH_800}")
-    else:
-        print(f"  ⚠️ LOCAL_PATH_800 not found ({LOCAL_PATH_800}). Skipping backup for 800.")
+    for local, drive in backup_targets:
+        if os.path.exists(local):
+            if os.path.exists(drive):
+                shutil.rmtree(drive)
+            shutil.copytree(local, drive)
+            print(f"  ✅ Backed up to: {drive}")
+        else:
+            print(f"  ⚠️ Local DB not found: {local}")
 
-    # 2000 백업
-    if os.path.exists(LOCAL_PATH_2000):
-        if os.path.exists(MMLU_CHROMA_PATH_2000):
-            shutil.rmtree(MMLU_CHROMA_PATH_2000)
-        shutil.copytree(LOCAL_PATH_2000, MMLU_CHROMA_PATH_2000)
-        print(f"  ✅ Backed up 2000 vectorstore to {MMLU_CHROMA_PATH_2000}")
-    else:
-        print(f"  ⚠️ LOCAL_PATH_2000 not found ({LOCAL_PATH_2000}). Skipping backup for 2000.")
+    print("\n✅ MMLU Build Complete.\n")
 
-    print("✅ MMLU Vectorstores Built & Backed Up (where available).\n")
-
-
-# =========================================================
-# 2. LOAD MMLU VECTORSTORES (Drive → Local Cache)
-# =========================================================
 def load_mmlu_vectorstores(embeddings: UpstageEmbeddings) -> Dict[str, Chroma]:
-    """
-    Google Drive에 백업된 MMLU 벡터스토어(800/2000)를
-    로컬 캐시(/content/local_chroma_cache)에 복사한 뒤 로드한다.
-
-    Returns
-    -------
-    Dict[str, Chroma]
-        {"800": vs_800, "2000": vs_2000, "1400": vs_2000} 형태의 dict.
-    """
+    """드라이브에 저장된 MMLU 벡터스토어(400, 1800)를 로컬 캐시로 로드합니다."""
     local_cache_root = "/content/local_chroma_cache"
     os.makedirs(local_cache_root, exist_ok=True)
 
-    mmlu_vs_dict: Dict[str, Chroma] = {}
-    mmlu_paths = {
-        "800": MMLU_CHROMA_PATH_800,
-        "2000": MMLU_CHROMA_PATH_2000,
+    mmlu_vs_dict = {}
+    
+    # 로드할 경로 매핑
+    paths = {
+        "400": MMLU_CHROMA_PATH_400,
+        "1800": MMLU_CHROMA_PATH_1800
     }
 
-    print("🔄 Loading MMLU Vectorstores...")
-
-    for size_key, drive_path in mmlu_paths.items():
-        local_path = os.path.join(local_cache_root, f"mmlu_vs_{size_key}")
-
-        if not os.path.exists(drive_path):
-            print(f"⚠️ Missing drive DB for {size_key}: {drive_path}")
-            continue
-
-        # Drive → Local Cache 복사 (이미 있으면 재사용)
-        if not os.path.exists(local_path):
-            shutil.copytree(drive_path, local_path)
-
-        try:
-            vs = Chroma(
-                persist_directory=local_path,
-                embedding_function=embeddings,
-            )
-            mmlu_vs_dict[size_key] = vs
-            print(f"  -> Loaded {size_key}")
-        except Exception as e:
-            print(f"❌ Failed to load {size_key}: {e}")
-
-    # 호환성을 위해 "1400" 키는 "2000"과 동일한 벡터스토어를 사용
-    if "2000" in mmlu_vs_dict:
-        mmlu_vs_dict["1400"] = mmlu_vs_dict["2000"]
-
-    print(f"✅ Available Vectorstores: {list(mmlu_vs_dict.keys())}")
+    print("🔄 Loading MMLU Vectorstores (400, 1800)...")
+    for key, drive_path in paths.items():
+        local_path = os.path.join(local_cache_root, f"mmlu_vs_{key}")
+        
+        # Drive -> Local Copy
+        if os.path.exists(drive_path):
+            if not os.path.exists(local_path):
+                shutil.copytree(drive_path, local_path)
+            
+            try:
+                vs = Chroma(persist_directory=local_path, embedding_function=embeddings)
+                mmlu_vs_dict[key] = vs
+                print(f"  -> Loaded Size {key}")
+            except Exception as e:
+                print(f"  ❌ Failed to load {key}: {e}")
+        else:
+            print(f"  ⚠️ Drive path missing for {key}: {drive_path}")
+    
     return mmlu_vs_dict
-
-

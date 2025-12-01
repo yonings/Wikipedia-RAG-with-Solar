@@ -39,9 +39,9 @@ prompts,answers
 (B) 평균 평점이 2.50 이상인 학생 
 (C) 졸업 직전 학기에 있는 학생 
 (D) 재학생 신분인 경우",(C)
-"QUESTION9) 이화여자대학교의 설립 정신은 무엇인가요?  (A) 공산주의 이념  (B) 불교 정신  (C) 기독교 정신  (D) 자유주의 사상",(C)
-"QUESTION10) 이화여자대학교의 위치는 어디인가요?  (A) 강남구  (B) 서대문구  (C) 종로구  (D) 송파구",(B)
-"QUESTION11) 학점 기준에 따르면 1학점당 수업 시간은 몇 시간 이상이어야 하나요?  (A) 10시간  (B) 15시간  (C) 20시간  (D) 25시간",(B)
+QUESTION9) 이화여자대학교의 설립 정신은 무엇인가요?  (A) 공산주의 이념  (B) 불교 정신  (C) 기독교 정신  (D) 자유주의 사상,(C)
+QUESTION10) 이화여자대학교의 위치는 어디인가요?  (A) 강남구  (B) 서대문구  (C) 종로구  (D) 송파구,(B)
+QUESTION11) 학점 기준에 따르면 1학점당 수업 시간은 몇 시간 이상이어야 하나요?  (A) 10시간  (B) 15시간  (C) 20시간  (D) 25시간,(B)
 "QUESTION12) 전공과 관련된 조항으로 올바른 것은?
 (A) 2 이상의 학부가 연계하여 제공하는 전공을 복수전공이라 한다.
 (B) 학생이 소속한 제1전공과정에 기반하여 타학문과의 융복합 교육과정을 제공하는 전공을 융합전공이라 한다.
@@ -109,7 +109,7 @@ prompts,answers
 (D) 제35조는 1999년 2월에 개정되었다.",(D)
 "QUESTION25) 2019학년도 입학 정원에 대한 내용으로 옳은 것을 고르시오.
 (A) 휴먼기계바이오공학부 입학 정원과 무용과의 입학 정원의 합은 149명이다.
-(B) 건반악기과의 입학정원은 164명이다.
+(B) 무용과의 입학정원은 38명이다. 
 (C) 수학교육과와 국어 교육과의 입학 정원은 각각 37명과 27명이다.
 (D) 음악 대학의 학생수는 자연과학대학의 학생수보다 많다.",(B)
 "QUESTION26) QUESTION 6) A psychologist is asked to see a 10-year-old child for counseling in a school setting. Which of the following statements describes the best way for the psychologist to meet the prescribed ethical responsibility
