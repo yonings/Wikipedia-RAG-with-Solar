@@ -24,10 +24,6 @@ LAW_REGULATIONS_PATH = 'data/law_regulations'
 # Philosophy (HuggingFace Dataset)
 PHILOSOPHY_HF_DATASET = 'AiresPucrs/stanford-encyclopedia-philosophy'
 
-# (기타 사용하지 않는 경로는 주석 유지 혹은 삭제)
-# SEC_DATA_PATH = 'data/sec_filings' 
-# PSYCHOLOGY_PATH = 'data/psychology_docs' 
-
 
 # =============================================================================
 # 3. VectorStore (Chroma DB) Paths
@@ -70,7 +66,6 @@ EWHA_CHUNK_OVERLAP = 150
 
 # 5-2. Retrieval Strategy (Top-K)
 EWHA_TOP_K = 4
-MMLU_TOP_K = 7  # 기본 검색 K
 
 # 5-3. Re-ranking Hyperparameters
 MMLU_RERANK_BASE_K = 25  # 400/1800 두 곳에서 검색하므로 후보군을 넉넉히 잡음

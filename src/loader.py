@@ -129,6 +129,4 @@ def load_philosophy_dataset(limit: int = 200) -> List[Document]:
 
 def load_history_from_wiki(keywords: List[str] = None) -> List[Document]:
     """역사 관련 위키 문서를 로드합니다."""
-    if not keywords:
-        keywords = ["World War II", "Industrial Revolution", "Cold War"]
     return load_wiki_documents(keywords, domain_tag="History")

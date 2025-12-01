@@ -2,7 +2,6 @@
 
 import re
 from typing import List, Dict, Any, Optional
-from operator import itemgetter
 
 from langchain_upstage import ChatUpstage
 from langchain_core.prompts import ChatPromptTemplate
